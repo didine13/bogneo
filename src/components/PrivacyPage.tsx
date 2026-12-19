@@ -7,6 +7,16 @@ function Field({ value, label }: { value: string | null; label: string }): React
   return value ? <>{value}</> : <mark className="placeholder">[À compléter : {label}]</mark>;
 }
 
+/** Lien externe ouvert dans un nouvel onglet, signalé aux lecteurs d'écran. */
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+      <span className="visually-hidden"> (nouvel onglet)</span>
+    </a>
+  );
+}
+
 /**
  * Politique de confidentialité — STRUCTURE PROVISOIRE.
  * Les informations juridiques manquantes sont des emplacements configurables
@@ -46,6 +56,8 @@ export function PrivacyPage() {
           {SITE.siteHost.address}
           <br />
           Contact : {SITE.siteHost.contact}
+          <br />
+          <ExternalLink href={SITE.siteHost.privacyUrl}>Politique de confidentialité de Netlify</ExternalLink>
         </p>
 
         <h2>Le projet</h2>
@@ -106,17 +118,27 @@ export function PrivacyPage() {
         <h2>Destinataires et outils utilisés</h2>
         <p>Les données sont transmises de façon chiffrée (HTTPS) et traitées au moyen des outils suivants :</p>
         <ul>
-          <li>Netlify (États-Unis) : hébergement du site et transmission des réponses ;</li>
+          {SITE.thirdParties.map((tp) => (
+            <li key={tp.name}>
+              {tp.name} : {tp.role} (
+              <ExternalLink href={tp.privacyUrl}>politique de confidentialité</ExternalLink>) ;
+            </li>
+          ))}
           <li>
             n8n : outil d'automatisation qui reçoit les réponses et les enregistre (
-            <Field value={SITE.n8nHosting} label="lieu d'hébergement de l'instance n8n" />) ;
-          </li>
-          <li>Google Sheets : stockage des réponses ;</li>
-          <li>
-            Telegram : simple notification interne d'une nouvelle participation, sans aucune coordonnée
-            personnelle.
+            <Field value={SITE.n8nHosting} label="lieu d'hébergement de l'instance n8n" />). Aucune donnée
+            n'est transmise à l'éditeur du logiciel.
           </li>
         </ul>
+        <p>Vos données ne sont ni vendues, ni transmises à d'autres destinataires.</p>
+
+        <h2>Transferts hors de l'Union européenne</h2>
+        <p>
+          Certains de ces prestataires sont établis aux États-Unis et peuvent y traiter des données. Ces
+          transferts reposent sur les garanties prévues par le RGPD et décrites par chaque prestataire dans sa
+          politique de confidentialité (liens ci-dessus), notamment le cadre de protection des données UE –
+          États-Unis (Data Privacy Framework) pour Netlify et ngrok.
+        </p>
 
         <h2>Durée de conservation</h2>
         <ul>
@@ -133,7 +155,8 @@ export function PrivacyPage() {
           Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression, ainsi que
           retirer votre consentement, en écrivant à{" "}
           <Field value={SITE.contactEmail} label="adresse email de contact" />. Vous pouvez également
-          introduire une réclamation auprès de la CNIL.
+          introduire une réclamation auprès de la{" "}
+          <ExternalLink href="https://www.cnil.fr/fr/plaintes">CNIL</ExternalLink>.
         </p>
 
         <details className="legal__details">

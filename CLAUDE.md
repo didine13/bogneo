@@ -69,4 +69,6 @@ Bleu profond `#202B46` (structurant), menthe `#7AE0C3` (accents/interactions), v
 
 ## Mentions légales
 
+**Règle** : tout service tiers cité dans la politique de confidentialité a un lien vers sa propre politique de confidentialité (`SITE.thirdParties` / `SITE.siteHost.privacyUrl` dans `src/config/site.ts`, URL vérifiées avant ajout). Tout nouveau prestataire recevant ou transportant des données doit y être ajouté. Texte validé par l'utilisatrice le 19/12/2026 (`privacyValidated: true`, bandeau retiré).
+
 Page unique `/confidentialite` (mentions légales + confidentialité). Date de mise à jour automatique (`__LEGAL_LAST_UPDATE__`, `vite.config.ts` : dernier commit Git touchant les sources légales, sinon leur date de modification). Base légale : consentement (art. 6.1.a RGPD), validée par l'utilisatrice ; les coordonnées ne servent pas à de la prospection commerciale (si cela change, revoir la base légale et les textes). Coordonnées : `fullName` (« Nom et prénom »), email, entreprise, téléphone. Hébergeur du site : Netlify, Inc. (`SITE.siteHost`, relevé sur netlify.com/legal/terms-of-use le 19/12/2026, pas de téléphone publié). n8n est auto-hébergé par l'utilisateur : **si n8n passe un jour chez un hébergeur (VPS, n8n Cloud…), rappeler à l'utilisateur de mettre à jour `SITE.n8nHosting`**.
