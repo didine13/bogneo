@@ -22,7 +22,7 @@ Webhook Bogneo (POST, Header Auth)
 
 - **Secret** : le webhook utilise l'authentification « Header Auth ». Une requête sans le bon en-tête
   `X-Bogneo-Secret` reçoit une erreur 403 de n8n et n'exécute pas le reste du workflow.
-- **Validation** : le nœud Code contient la même logique que le site et la Netlify Function
+- **Validation** : le nœud Code contient la même logique que le site et la fonction Vercel
   (`shared/validation-core.js`). Il refuse les données invalides et transforme les identifiants techniques
   en libellés lisibles.
 - **Google Sheets** : une seule opération d'écriture, `append`, qui ajoute toujours une nouvelle ligne et
@@ -56,7 +56,7 @@ Webhook Bogneo (POST, Header Auth)
    - Name : `X-Bogneo-Secret`
    - Value : le secret généré
    - Nommez le credential, par exemple « Bogneo – secret webhook ».
-3. Mettez la même valeur dans `N8N_WEBHOOK_SECRET`, dans `.env` en local et dans Netlify en production.
+3. Mettez la même valeur dans `N8N_WEBHOOK_SECRET`, dans `.env` en local et dans Vercel en production.
 
 ## 3. Importer le workflow
 
@@ -94,7 +94,7 @@ officielle de n8n sur les credentials Google : https://docs.n8n.io/integrations/
 | Test | `http://localhost:5678/webhook-test/bogneo-questionnaire` | Workflow ouvert, bouton *Listen for test event* actif ; ne fonctionne que pour un seul appel |
 | Production | `http://localhost:5678/webhook/bogneo-questionnaire` | Workflow **activé** |
 
-En local, `N8N_WEBHOOK_URL` peut pointer directement vers `http://localhost:5678/...` : la Netlify Function
+En local, `N8N_WEBHOOK_URL` peut pointer directement vers `http://localhost:5678/...` : la fonction Vercel
 tourne sur votre machine, et le port 5678 de la VM est redirigé vers l'hôte. Pour le site en production,
 voir [exposition-webhook.md](exposition-webhook.md).
 

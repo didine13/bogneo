@@ -3,13 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Landing page de validation de marché Bogneo et collecte du questionnaire (Netlify + n8n).",
+  "description": "Landing page de validation de marché Bogneo et collecte du questionnaire (Vercel + n8n).",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
-    "dev": "netlify dev",
-    "dev:vite": "vite",
+    "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -29,7 +28,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "netlify-cli": "^27.31.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",

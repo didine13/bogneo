@@ -3,7 +3,7 @@
  *
  * Utilisée par :
  *  - le formulaire React (affichage, validation côté navigateur) ;
- *  - la Netlify Function (validation côté serveur) ;
+ *  - la fonction Vercel (validation côté serveur) ;
  *  - le générateur du workflow n8n (scripts/build-n8n-workflow.ts), qui
  *    embarque ce schéma dans le nœud de validation et définit les colonnes
  *    Google Sheets.

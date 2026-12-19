@@ -1,8 +1,8 @@
 /**
- * Point d'entrée typé de la validation partagée (navigateur + Netlify Function).
+ * Point d'entrée typé de la validation partagée (navigateur + fonction Vercel).
  * La logique elle-même vit dans validation-core.js (également copiée dans n8n).
  */
-import { CONTACT_FIELDS, CONTACT_TRIGGER, MULTI_SEPARATOR, NOTIFICATION_FIELDS, QUESTIONS } from "./questionnaire";
+import { CONTACT_FIELDS, CONTACT_TRIGGER, MULTI_SEPARATOR, NOTIFICATION_FIELDS, QUESTIONS } from "./questionnaire.js";
 import {
   buildNotification as buildNotificationCore,
   buildSheetRow as buildSheetRowCore,

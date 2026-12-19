@@ -15,7 +15,7 @@ Ils couvrent :
 - **Validation partagée** : questions obligatoires, choix inconnus, choix exclusifs, réponse « Autre »,
   longueurs maximales, coordonnées avec ou sans demande de recontact, champ piège anti-robots, format des
   lignes Google Sheets, notification sans données personnelles.
-- **Netlify Function** : méthode et type de contenu, JSON invalide, taille, configuration manquante,
+- **Fonction Vercel** : méthode et type de contenu, JSON invalide, taille, configuration manquante,
   secret refusé (403 → 502), Google Sheets en échec, n8n injoignable (502), délai dépassé (504), doubles
   envois simultanés (409), succès uniquement si n8n confirme.
 - **Workflow n8n** : en-têtes et code de validation à jour, ajout seul, Telegram non bloquant, exécution
@@ -59,7 +59,7 @@ Prérequis : workflow importé et configuré avec l'onglet `Tests` ([n8n.md](n8n
 - Lecteur d'écran : chaque question est annoncée avec son numéro et « obligatoire » ; les erreurs sont
   reliées aux champs.
 - Animations désactivées avec `prefers-reduced-motion`.
-- Lighthouse (Chrome DevTools) sur le build : `npm run build && npx netlify serve`, ou sur le
+- Lighthouse (Chrome DevTools) sur le build : `npm run build && npm run preview`, ou sur le
   déploiement de prévisualisation. Objectifs : Performance, Accessibilité, Bonnes pratiques et SEO ≥ 90.
 - SEO : titre, description, Open Graph (vérifier avec l'outil de débogage de partage d'un réseau social
   une fois l'URL publique connue).
@@ -68,8 +68,8 @@ Prérequis : workflow importé et configuré avec l'onglet `Tests` ([n8n.md](n8n
 
 1. Tunnel actif et vérifié ([exposition-webhook.md](exposition-webhook.md)), workflow **activé**,
    onglet `Tests`.
-2. Sur l'URL Netlify, rejouez les scénarios 1, 2, 3, 9 et 10.
-3. Consultez les journaux de la fonction dans Netlify (*Logs → Functions*) : aucune donnée personnelle
+2. Sur l'URL Vercel, rejouez les scénarios 1, 2, 3, 9 et 10.
+3. Consultez les journaux de la fonction dans Vercel (*Project → Logs*) : aucune donnée personnelle
    n'y figure, seulement l'identifiant de soumission et le statut.
 4. Supprimez les lignes de test, passez les deux nœuds Google Sheets sur l'onglet `Réponses`, enregistrez,
    puis faites **une** dernière soumission `[TEST]` et supprimez-la.

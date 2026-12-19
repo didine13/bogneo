@@ -57,7 +57,7 @@ export function PrivacyPage() {
           <br />
           Contact : {SITE.siteHost.contact}
           <br />
-          <ExternalLink href={SITE.siteHost.privacyUrl}>Politique de confidentialité de Netlify</ExternalLink>
+          <ExternalLink href={SITE.siteHost.privacyUrl}>Politique de confidentialité de {SITE.siteHost.shortName}</ExternalLink>
         </p>
 
         <h2>Le projet</h2>

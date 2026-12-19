@@ -18,8 +18,7 @@ Contraintes non négociables :
 Node 22 est installé via nvm (`~/.nvm`, sans sudo). Dans un shell non interactif, `node` n'est pas dans le PATH : préfixer avec `export PATH="$HOME/.nvm/versions/node/v22.24.0/bin:$PATH";`.
 
 ```bash
-npm run dev          # netlify dev : site (Vite) + fonction /api/submit sur http://localhost:8888, lit .env
-npm run dev:vite     # Vite seul (l'envoi du formulaire échoue : pas de fonction)
+npm run dev          # Vite + fonctions api/ (plugin localApi de vite.config.ts) sur http://localhost:5173, lit .env
 npm run build        # tsc -b + vite build → dist/
 npm test             # Vitest (tests/*.test.ts)
 npx vitest run tests/validation.test.ts      # un fichier
@@ -31,7 +30,7 @@ npm run og-image     # public/og-image.svg → png (Inkscape ; sur cette machine
 ## Architecture
 
 ```
-Navigateur → POST /api/submit → netlify/functions/submit.ts → webhook n8n (en-tête X-Bogneo-Secret)
+Navigateur → POST /api/submit → api/submit.ts (fonction Vercel) → webhook n8n (en-tête X-Bogneo-Secret)
           → Google Sheets (append) → Telegram (sans données perso) → réponse HTTP
 ```
 
@@ -42,16 +41,16 @@ Navigateur → POST /api/submit → netlify/functions/submit.ts → webhook n8n 
 - `n8n/bogneo-workflow.json` est **généré** : ne pas l'éditer à la main. Il ne contient volontairement aucune valeur d'instance. Si `n8n/instance.local.json` existe (ignoré par Git : `sheetUrl`, `sheetTab`, `telegramChatId`), le générateur produit aussi `n8n/bogneo-workflow.local.json` pré-rempli. Les credentials se sélectionnent toujours dans n8n après import.
 
 Invariants de la chaîne :
-- Sécurité de `/api/submit` (ordre) : plafond IP (`netlify/lib/rate-limit.ts` + `config.rateLimit` Netlify, 2 règles = maximum de l'offre gratuite) → taille/JSON → champ piège → jeton anti-robots signé (`netlify/lib/form-token.ts`, délivré par `/api/form-token`, clé dérivée de `N8N_WEBHOOK_SECRET`, âge 8 s–24 h) → validation → transmission via `toForwardPayload` (seuls les champs attendus + `schemaVersion`). Le Code n8n refuse (`_schema`) un envoi d'une autre version du questionnaire : après tout changement de `shared/`, réimporter le workflow.
+- Sécurité de `/api/submit` (ordre) : plafond IP (`server/rate-limit.ts`, IP lue dans `x-real-ip` fixé par Vercel, + 1 règle de limitation du pare-feu Vercel créée dans le tableau de bord = maximum de l'offre Hobby) → taille/JSON → champ piège → jeton anti-robots signé (`server/form-token.ts`, délivré par `/api/form-token`, clé dérivée de `N8N_WEBHOOK_SECRET`, âge 8 s–24 h) → validation → transmission via `toForwardPayload` (seuls les champs attendus + `schemaVersion`). Le Code n8n refuse (`_schema`) un envoi d'une autre version du questionnaire : après tout changement de `shared/`, réimporter le workflow.
 - Formules : `neutralizeFormula` préfixe d'une apostrophe toute cellule saisie librement commençant par = + - @ ; `cleanText` retire caractères invisibles / bidi. Sheets en `appendOrUpdate` sur « Identifiant de soumission » (aucun doublon même en cas d'envois simultanés).
-- `netlify dev` isole chaque appel de fonction : l'état en mémoire (plafond IP, `inFlight`) n'y est pas testable, seulement par Vitest.
+- Hébergement Vercel (depuis le 20/12/2026, à la place de Netlify) : chaque fichier de `api/` est une fonction publique (exports `GET`/`POST` Web standard) ; le code partagé va dans `server/` ou `shared/`, jamais dans `api/`. Vercel exécute ces fichiers en **modules ES natifs sans bundler** : tout import relatif atteignable depuis `api/` (y compris dans `shared/validation.ts`) doit porter l'extension `.js`, sinon la fonction plante en production (404/500) alors que Vite et Vitest fonctionnent. En local, `npm run dev` sert `api/` via `server.ssrLoadModule` (l'état en mémoire y persiste entre appels).
 - Le navigateur n'appelle jamais n8n ; `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` n'existent que côté Function (jamais de préfixe `VITE_`).
 - Succès affiché seulement si la Function renvoie `success: true`, elle-même seulement si n8n répond `success: true` après l'append Sheets. Telegram est en `continueRegularOutput` : son échec ne transforme pas un enregistrement réussi en erreur.
 - Anti-doublon : `submissionId` (UUID) généré côté client à la première tentative et réutilisé aux suivantes ; verrou `inFlight` dans la Function (409) ; n8n cherche l'id dans la feuille avant d'écrire (succès sans réécrire s'il existe), puis écrit en `appendOrUpdate` ; après un délai dépassé (504), le client bloque le réessai 15 s.
 - Payload : `answers` (single → string, multiple → string[], text → string), `others` (précision « Autre » par question), `contact` (le recontact découle **uniquement** de la réponse à q10 via `CONTACT_TRIGGER` / `schema.contactIf` : un des deux « Oui » déplie les coordonnées ; `contact.optIn` envoyé par le client est ignoré), `website` (champ piège). Clés d'erreur : `q3`, `q3-other`, `contact.email`, `_form`.
 - Précision « Autre » : colonne dédiée uniquement pour la Q1 (`otherColumn`), sinon intégrée à la cellule (`Autre : …`). Séparateur multi-réponses : ` | `. Sheets écrit en `RAW`.
 
-Front : React 19 + Vite, CSS pur (`src/styles/index.css`, variables de charte), polices auto-hébergées via `@fontsource-variable`. Pas de routeur : `App.tsx` affiche `PrivacyPage` si le chemin est `/confidentialite` (redirection dans `netlify.toml`). CSP stricte injectée en `<meta>` au build seulement (`vite.config.ts`) — en en-tête Netlify elle casserait `netlify dev`. Aucune ressource externe.
+Front : React 19 + Vite, CSS pur (`src/styles/index.css`, variables de charte), polices auto-hébergées via `@fontsource-variable`. Pas de routeur : `App.tsx` affiche `PrivacyPage` si le chemin est `/confidentialite` (réécriture dans `vercel.json`). CSP stricte injectée en `<meta>` au build seulement (`vite.config.ts`) — le serveur de dev Vite a besoin de scripts inline. Aucune ressource externe.
 
 ## Charte graphique (stricte)
 
@@ -64,11 +63,11 @@ Bleu profond `#202B46` (structurant), menthe `#7AE0C3` (accents/interactions), v
 - Classeur Google Sheets et chat ID Telegram : dans `n8n/instance.local.json` (onglet `Tests` pour les essais, `Réponses` pour la production). Credential Telegram n8n : « Telegram account ». Nom du credential Google : non communiqué.
 - `.env` local créé (secret généré, `chmod 600`) ; le credential Header Auth n8n doit contenir la même valeur. `N8N_WEBHOOK_URL` pointe sur le domaine ngrok de l'utilisateur. La Function (`webhookCandidates`) essaie toujours `/webhook/` puis, sur 404 uniquement (rien n'a été écrit), `/webhook-test/`, avec un avertissement « workflow non activé » dans le journal : l'utilisatrice n'a pas à changer l'URL entre test et production.
 - Avant toute mise en ligne, le tunnel ngrok doit être restreint à `POST /webhook/bogneo-questionnaire` (traffic policy de `docs/exposition-webhook.md`) : l'interface n8n ne doit pas être joignable depuis Internet.
-- Dépôt GitHub public : `didine13/bogneo` (branche `main`). Ne jamais y versionner `.env` ni `*.local.json` (ID du classeur, chat ID). Pas encore de déploiement Netlify.
+- Dépôt GitHub public : `didine13/bogneo` (branche `main`). Ne jamais y versionner `.env` ni `*.local.json` (ID du classeur, chat ID). Site déployé par l'utilisatrice sur Vercel (offre Hobby, import du dépôt GitHub : un push sur `main` redéploie). Variables `N8N_WEBHOOK_URL` / `N8N_WEBHOOK_SECRET` dans Vercel ; toute modification exige un redéploiement.
 - Ne rien lire ni copier depuis `../automation_noesia` hormis la configuration Vagrant/Docker de n8n.
 
 ## Mentions légales
 
 **Règles** : ne pas révéler l'architecture technique sur le site — les destinataires sont présentés **par catégories** (RGPD art. 13), sans nommer n8n, Google Sheets, Telegram ni le tunnel ; la liste des prestataires est fournie sur demande. Seul l'hébergeur (obligation LCEN) est nommé, avec un lien vers sa politique de confidentialité (`SITE.siteHost.privacyUrl`) : tout service tiers *nommé* doit avoir ce lien, vérifié avant ajout. Texte validé par l'utilisatrice le 19/12/2026 (`privacyValidated: true`).
 
-Page unique `/confidentialite` (mentions légales + confidentialité). Date de mise à jour automatique (`__LEGAL_LAST_UPDATE__`, `vite.config.ts` : dernier commit Git touchant les sources légales, sinon leur date de modification). Base légale : consentement (art. 6.1.a RGPD), validée par l'utilisatrice ; les coordonnées ne servent pas à de la prospection commerciale (si cela change, revoir la base légale et les textes). Coordonnées : `fullName` (« Nom et prénom »), email, entreprise, téléphone. Hébergeur du site : Netlify, Inc. (`SITE.siteHost`, relevé sur netlify.com/legal/terms-of-use le 19/12/2026, pas de téléphone publié). n8n est auto-hébergé par l'utilisateur : **si n8n passe un jour chez un hébergeur (VPS, n8n Cloud…), rappeler à l'utilisateur de mettre à jour `SITE.n8nHosting`**.
+Page unique `/confidentialite` (mentions légales + confidentialité). Date de mise à jour automatique (`__LEGAL_LAST_UPDATE__`, `vite.config.ts` : dernier commit Git touchant les sources légales, sinon leur date de modification). Base légale : consentement (art. 6.1.a RGPD), validée par l'utilisatrice ; les coordonnées ne servent pas à de la prospection commerciale (si cela change, revoir la base légale et les textes). Coordonnées : `fullName` (« Nom et prénom »), email, entreprise, téléphone. Hébergeur du site : Vercel Inc. (`SITE.siteHost`, relevé sur vercel.com/legal/privacy-notice et /legal/terms le 20/12/2026, pas de téléphone publié). n8n est auto-hébergé par l'utilisateur : **si n8n passe un jour chez un hébergeur (VPS, n8n Cloud…), rappeler à l'utilisateur de mettre à jour la page légale** (catégorie de destinataire / transferts).

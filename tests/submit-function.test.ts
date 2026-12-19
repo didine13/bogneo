@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import handler, { SECRET_HEADER, limiter, webhookCandidates } from "../netlify/functions/submit";
-import { issueFormToken, MIN_FILL_MS } from "../netlify/lib/form-token";
+import { handler, SECRET_HEADER, limiter, webhookCandidates } from "../api/submit";
+import { issueFormToken, MIN_FILL_MS } from "../server/form-token";
 import { SCHEMA_VERSION } from "../shared/validation";
 import { validPayload } from "./fixtures";
 
@@ -11,7 +11,9 @@ const goodToken = () => issueFormToken(SECRET, Date.now() - 60_000);
 const URL_TEST = "http://n8n.test/webhook/bogneo-questionnaire";
 
 /** Requête POST ; un jeton valide est ajouté aux objets qui n'en ont pas. */
-function post(body: unknown, headers: Record<string, string> = { "Content-Type": "application/json" }) {
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+function post(body: unknown, headers: Record<string, string> = JSON_HEADERS) {
   const withToken =
     typeof body === "object" && body !== null && !("formToken" in body) ? { ...body, formToken: goodToken() } : body;
   return new Request("http://localhost/api/submit", {
@@ -141,14 +143,16 @@ describe("POST /api/submit", () => {
       vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 200 })));
       const statuses: number[] = [];
       for (let i = 0; i < 9; i++) {
-        const res = await handler(post({ ...validPayload(), submissionId: crypto.randomUUID() }), { ip: "203.0.113.7" });
+        const res = await handler(
+          post({ ...validPayload(), submissionId: crypto.randomUUID() }, { ...JSON_HEADERS, "x-real-ip": "203.0.113.7" }),
+        );
         statuses.push(res.status);
         if (res.status === 429) expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
       }
       expect(statuses.slice(0, 8).every((s) => s === 200)).toBe(true);
       expect(statuses[8]).toBe(429);
       // Une autre adresse n'est pas affectée.
-      const other = await handler(post(validPayload()), { ip: "198.51.100.2" });
+      const other = await handler(post(validPayload(), { ...JSON_HEADERS, "x-forwarded-for": "198.51.100.2, 10.0.0.1" }));
       expect(other.status).toBe(200);
     });
   });

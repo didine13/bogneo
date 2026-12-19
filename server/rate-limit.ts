@@ -1,9 +1,9 @@
 /**
  * Plafond d'envois par adresse IP, en mémoire.
  *
- * Complète la règle de limitation de Netlify (déclarée dans `config.rateLimit`
- * des fonctions, appliquée en production avant même l'exécution) : il fonctionne
- * aussi en local et impose une fenêtre plus longue. En mémoire, il est propre à
+ * Complète la règle de limitation du pare-feu Vercel (à créer dans le tableau de
+ * bord, voir docs/deploiement-vercel.md) : il fonctionne aussi en local et
+ * impose une fenêtre plus longue. En mémoire, il est propre à
  * chaque instance de la fonction ; c'est une seconde barrière, pas la seule.
  * Les adresses IP ne sont conservées que sous forme d'empreinte, et pas plus
  * longtemps que la fenêtre.

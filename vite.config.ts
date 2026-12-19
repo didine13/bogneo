@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
@@ -32,7 +32,7 @@ function legalLastUpdate(): string {
  * Politique de sécurité du contenu : aucune ressource externe, aucun script inline.
  * Ajoutée uniquement au build de production (le serveur de dev de Vite a besoin
  * de scripts inline). `frame-ancestors` n'étant pas pris en charge en <meta>,
- * l'interdiction d'affichage en iframe est assurée par X-Frame-Options (netlify.toml).
+ * l'interdiction d'affichage en iframe est assurée par X-Frame-Options (vercel.json).
  */
 const CSP = [
   "default-src 'self'",
@@ -55,8 +55,66 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/**
+ * Développement local uniquement : sert /api/submit et /api/form-token en exécutant
+ * les fonctions de api/ comme le fait Vercel en production (même code, mêmes
+ * variables). Les variables N8N_* sont lues dans .env et ne restent que côté
+ * serveur : Vite n'expose au navigateur que les variables préfixées VITE_.
+ */
+const LOCAL_API_ROUTES: Record<string, string> = {
+  "/api/submit": "/api/submit.ts",
+  "/api/form-token": "/api/form-token.ts",
+};
+
+function localApi(): Plugin {
+  return {
+    name: "bogneo-local-api",
+    apply: "serve",
+    configureServer(server) {
+      const env = loadEnv(server.config.mode, server.config.root, "N8N_");
+      for (const [key, value] of Object.entries(env)) process.env[key] ??= value;
+
+      server.middlewares.use(async (req, res, next) => {
+        const route = LOCAL_API_ROUTES[(req.url ?? "").split("?")[0]];
+        if (!route) return next();
+        try {
+          const mod = (await server.ssrLoadModule(route)) as Record<string, unknown>;
+          const method = req.method ?? "GET";
+          const fn = mod[method];
+          if (typeof fn !== "function") {
+            res.statusCode = 405;
+            res.end();
+            return;
+          }
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk as Buffer);
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (value !== undefined) headers.set(key, Array.isArray(value) ? value.join(", ") : value);
+          }
+          // Comme Vercel : l'adresse IP vient de la connexion, pas d'un en-tête envoyé par le client.
+          headers.delete("x-forwarded-for");
+          headers.set("x-real-ip", req.socket.remoteAddress ?? "local");
+          const request = new Request(`http://${req.headers.host ?? "localhost"}${req.url}`, {
+            method,
+            headers,
+            body: method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks),
+          });
+          const response = (await (fn as (r: Request) => Promise<Response>)(request)) as Response;
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (error) {
+          server.ssrFixStacktrace(error as Error);
+          next(error);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), contentSecurityPolicy()],
+  plugins: [react(), contentSecurityPolicy(), localApi()],
   define: {
     __LEGAL_LAST_UPDATE__: JSON.stringify(legalLastUpdate()),
   },

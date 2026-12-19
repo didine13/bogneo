@@ -1,7 +1,7 @@
 # Rendre le webhook accessible au site public
 
-n8n tourne dans Docker, dans une VM Vagrant, sur votre poste. Le site en production s'exécute chez Netlify :
-la Netlify Function doit donc joindre le webhook par **une URL HTTPS publique**. En local, ce n'est pas
+n8n tourne dans Docker, dans une VM Vagrant, sur votre poste. Le site en production s'exécute chez Vercel :
+la fonction Vercel doit donc joindre le webhook par **une URL HTTPS publique**. En local, ce n'est pas
 nécessaire (voir [n8n.md](n8n.md)).
 
 Objectifs :
@@ -55,7 +55,7 @@ votre tableau de bord ngrok avant de vous y fier.
    - `curl -i -X POST https://<votre-domaine-statique>/webhook/bogneo-questionnaire -H 'Content-Type: application/json' -d '{}'`
      → **403** (secret absent) ;
    - le même appel avec l'en-tête `X-Bogneo-Secret` → **400** (données vides).
-7. Dans Netlify, définissez
+7. Dans Vercel, définissez
    `N8N_WEBHOOK_URL=https://<votre-domaine-statique>/webhook/bogneo-questionnaire`.
 
 Pour que le tunnel redémarre avec la VM, il peut être installé comme service (`ngrok service install`,
@@ -74,6 +74,6 @@ voir la documentation ngrok). Ne le faites qu'une fois la configuration validée
 ## Sécurité
 
 - Le secret partagé reste obligatoire, même derrière le filtrage par chemin.
-- Ne publiez jamais l'URL du webhook ni le secret : seule la Netlify Function les connaît.
-- Changez le secret s'il a pu fuiter : mettez à jour le credential n8n **et** la variable Netlify, puis
+- Ne publiez jamais l'URL du webhook ni le secret : seule la fonction Vercel les connaît.
+- Changez le secret s'il a pu fuiter : mettez à jour le credential n8n **et** la variable Vercel, puis
   redéployez.

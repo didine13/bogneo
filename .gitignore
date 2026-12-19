@@ -1,9 +1,9 @@
 node_modules/
 dist/
-.netlify/
 *.tsbuildinfo
 .env
 .env.*
 !.env.example
 .DS_Store
 *.local.json
+.vercel/

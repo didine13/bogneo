@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["netlify", "scripts", "tests", "shared", "vite.config.ts"]
+  "include": ["api", "server", "scripts", "tests", "shared", "vite.config.ts"]
 }

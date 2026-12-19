@@ -20,10 +20,10 @@ export interface SiteConfig {
   legalBasis: string | null;
   /**
    * Hébergeur du site (mention obligatoire, LCEN art. 6). Coordonnées relevées
-   * le 19/12/2026 sur https://www.netlify.com/legal/terms-of-use/ ; Netlify ne
-   * publie pas de numéro de téléphone.
+   * le 20/12/2026 sur https://vercel.com/legal/privacy-notice et
+   * https://vercel.com/legal/terms ; Vercel ne publie pas de numéro de téléphone.
    */
-  siteHost: { name: string; address: string; contact: string; privacyUrl: string };
+  siteHost: { name: string; shortName: string; address: string; contact: string; privacyUrl: string };
   // Les autres prestataires ne sont volontairement pas nommés sur le site (destinataires
   // présentés par catégories, RGPD art. 13) : leur liste est fournie sur demande.
   /** Date de dernière mise à jour des mentions légales : calculée automatiquement (vite.config.ts). */
@@ -46,10 +46,11 @@ export const SITE: SiteConfig = {
   legalBasis:
     "Votre consentement (article 6.1.a du RGPD) : vous répondez librement au questionnaire et vous choisissez vous-même d'accepter ou non un échange, et donc de laisser vos coordonnées. Vous pouvez retirer votre consentement à tout moment en écrivant à artantous@gmail.com, sans que cela remette en cause les traitements déjà effectués.",
   siteHost: {
-    name: "Netlify, Inc.",
-    address: "101 2nd Street, San Francisco, CA 94105, États-Unis",
-    contact: "support@netlify.com",
-    privacyUrl: "https://www.netlify.com/privacy/",
+    name: "Vercel Inc.",
+    shortName: "Vercel",
+    address: "440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis",
+    contact: "privacy@vercel.com",
+    privacyUrl: "https://vercel.com/legal/privacy-notice",
   },
   privacyLastUpdate: __LEGAL_LAST_UPDATE__,
   privacyValidated: true,

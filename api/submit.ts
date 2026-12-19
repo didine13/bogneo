@@ -1,5 +1,5 @@
 /**
- * Netlify Function — POST /api/submit
+ * Fonction Vercel — POST /api/submit
  *
  * Reçoit une participation au questionnaire, la valide (mêmes règles que le
  * navigateur et que n8n), puis la transmet au webhook n8n avec le secret partagé.
@@ -10,7 +10,7 @@
  *   N8N_WEBHOOK_SECRET  secret partagé, envoyé dans l'en-tête X-Bogneo-Secret (obligatoire)
  *   N8N_TIMEOUT_MS      délai d'attente maximal de n8n, en ms (facultatif, défaut 8000)
  *
- * Protections : plafond par adresse IP (Netlify + mémoire), jeton anti-robots
+ * Protections : plafond par adresse IP (pare-feu Vercel + mémoire), jeton anti-robots
  * signé avec délai minimal de remplissage, champ piège, taille maximale,
  * validation stricte, et transmission à n8n des seuls champs attendus.
  *
@@ -24,9 +24,11 @@
  *   502 n8n injoignable ou a refusé / échoué l'enregistrement
  *   504 n8n n'a pas répondu à temps
  */
-import { toForwardPayload, validateSubmission, type SubmitResponse } from "../../shared/validation";
-import { checkFormToken } from "../lib/form-token";
-import { createLimiter } from "../lib/rate-limit";
+// Imports avec extension .js : Vercel exécute ces fichiers en modules ES Node,
+// qui exigent l'extension (TypeScript fait correspondre .js au fichier .ts).
+import { toForwardPayload, validateSubmission, type SubmitResponse } from "../shared/validation.js";
+import { checkFormToken } from "../server/form-token.js";
+import { createLimiter } from "../server/rate-limit.js";
 
 export const SECRET_HEADER = "X-Bogneo-Secret";
 const MAX_BODY_BYTES = 32 * 1024;
@@ -41,16 +43,11 @@ const inFlight = new Set<string>();
 
 /**
  * Au plus 8 envois par adresse IP sur 15 minutes (une personne n'en fait qu'un,
- * plus quelques réessais). En mémoire : propre à chaque instance « chaude » de la
- * fonction en production (sans effet sous netlify dev, qui isole chaque appel) ;
- * la barrière principale est la règle Netlify de `config.rateLimit`.
+ * plus quelques réessais). En mémoire : propre à chaque instance de la fonction
+ * (Vercel réutilise une instance pour de nombreux appels) ; la barrière principale
+ * est la règle de limitation du pare-feu Vercel (docs/deploiement-vercel.md).
  */
 export const limiter = createLimiter(8, 15 * 60 * 1000);
-
-/** Contexte Netlify (seul `ip` est utilisé). */
-interface Context {
-  ip?: string;
-}
 
 function json(status: number, body: SubmitResponse, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -77,13 +74,24 @@ export function webhookCandidates(configured: string): string[] {
 
 const RETRY_HINT = "Vos réponses sont conservées : vous pouvez réessayer dans quelques instants.";
 
-export default async function handler(req: Request, context: Context = {}): Promise<Response> {
+/**
+ * Adresse IP du visiteur. Vercel remplace lui-même `x-real-ip` et
+ * `x-forwarded-for` par l'adresse réelle : un visiteur ne peut pas les falsifier.
+ */
+function clientIp(req: Request): string {
+  return (
+    req.headers.get("x-real-ip") ??
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "inconnue"
+  );
+}
+
+export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return json(405, { success: false, message: "Méthode non autorisée." }, { Allow: "POST" });
   }
 
-  const ip = context.ip ?? req.headers.get("x-nf-client-connection-ip") ?? "inconnue";
-  const quota = limiter.hit(ip);
+  const quota = limiter.hit(clientIp(req));
   if (!quota.allowed) {
     console.warn("[submit] plafond d'envois atteint pour une adresse IP.");
     return json(
@@ -245,8 +253,7 @@ export default async function handler(req: Request, context: Context = {}): Prom
   }
 }
 
-export const config = {
-  path: "/api/submit",
-  // Production : plafond appliqué par Netlify avant l'exécution, par adresse IP.
-  rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ["ip", "domain"] },
-};
+/** Point d'entrée Vercel. Les autres méthodes reçoivent 405 de Vercel. */
+export function POST(req: Request): Promise<Response> {
+  return handler(req);
+}

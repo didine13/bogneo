@@ -1,10 +1,10 @@
 /**
- * Netlify Function — GET /api/form-token
- * Délivre le jeton anti-robots du formulaire (voir netlify/lib/form-token.ts).
+ * Fonction Vercel — GET /api/form-token
+ * Délivre le jeton anti-robots du formulaire (voir server/form-token.ts).
  */
-import { issueFormToken } from "../lib/form-token";
+import { issueFormToken } from "../server/form-token.js";
 
-export default async function handler(req: Request): Promise<Response> {
+export async function handler(req: Request): Promise<Response> {
   const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
   if (req.method !== "GET") {
     return new Response(JSON.stringify({ message: "Méthode non autorisée." }), {
@@ -20,8 +20,7 @@ export default async function handler(req: Request): Promise<Response> {
   return new Response(JSON.stringify({ token: issueFormToken(secret) }), { status: 200, headers });
 }
 
-export const config = {
-  path: "/api/form-token",
-  // Production : plafond appliqué par Netlify, par adresse IP.
-  rateLimit: { windowLimit: 30, windowSize: 60, aggregateBy: ["ip", "domain"] },
-};
+/** Point d'entrée Vercel. Les autres méthodes reçoivent 405 de Vercel. */
+export function GET(req: Request): Promise<Response> {
+  return handler(req);
+}

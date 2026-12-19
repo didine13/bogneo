@@ -3,7 +3,7 @@
  *
  * Ce fichier est volontairement en JavaScript pur, sans import ni dépendance :
  * le générateur `scripts/build-n8n-workflow.ts` copie son contenu tel quel dans
- * le nœud Code du workflow n8n. Ainsi le navigateur, la Netlify Function et n8n
+ * le nœud Code du workflow n8n. Ainsi le navigateur, la fonction Vercel et n8n
  * appliquent exactement les mêmes règles.
  *
  * Contraintes : pas d'import, pas d'API spécifique au navigateur ou à Node,

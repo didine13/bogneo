@@ -10,13 +10,13 @@ Bogneo et recueille les réponses à un questionnaire d'une dizaine de questions
 ## Chaîne de collecte
 
 ```
-Navigateur ──POST /api/submit──▶ Netlify Function ──POST + X-Bogneo-Secret──▶ Webhook n8n
+Navigateur ──POST /api/submit──▶ Fonction Vercel ──POST + X-Bogneo-Secret──▶ Webhook n8n
                                                                                    │
                          { success: true } ◀── réponse HTTP ◀── Telegram ◀── Google Sheets
 ```
 
 1. Le formulaire valide les réponses dans le navigateur, puis les envoie à `/api/submit`.
-2. La **Netlify Function** (`netlify/functions/submit.ts`) les valide à nouveau et les transmet au
+2. La **fonction Vercel** (`api/submit.ts`) les valide à nouveau et les transmet au
    webhook n8n avec le secret partagé. Le navigateur ne connaît jamais l'URL ni le secret du webhook.
 3. **n8n** vérifie le secret, valide à nouveau les données, ignore les doublons, **ajoute une ligne** dans
    Google Sheets, envoie une notification Telegram sans aucune coordonnée, puis répond.
@@ -49,7 +49,8 @@ src/                 Application React
   components/        Sections de la page et questionnaire
   config/site.ts     Informations de confidentialité à compléter (valeurs null = non fournies)
   lib/               État du formulaire et appel à /api/submit
-netlify/functions/   submit.ts — relais sécurisé vers n8n
+api/                 submit.ts — relais sécurisé vers n8n ; form-token.ts — jeton anti-robots
+server/              code serveur partagé (jeton, plafond par IP)
 scripts/             build-n8n-workflow.ts — génère le workflow n8n à partir du schéma
 n8n/                 bogneo-workflow.json (à importer) + entetes-google-sheets.tsv
 tests/               Tests Vitest (validation, Function, cohérence du workflow)
@@ -67,18 +68,17 @@ docs/                Guides de configuration, de déploiement et de test
 ```bash
 npm install
 cp .env.example .env        # puis renseigner N8N_WEBHOOK_URL et N8N_WEBHOOK_SECRET
-npm run dev                 # netlify dev : site + fonctions sur http://localhost:8888
+npm run dev                 # site + fonctions sur http://localhost:5173
 ```
 
-`npm run dev` utilise Netlify CLI (installé comme dépendance de développement) pour servir le site et la
-fonction `/api/submit` sur la même adresse, avec les variables du fichier `.env`.
-`npm run dev:vite` lance uniquement le site, sans la fonction : l'envoi du formulaire échouera alors.
+`npm run dev` lance Vite, qui sert aussi les fonctions de `api/` (même code qu'en production chez
+Vercel) avec les variables du fichier `.env`. Aucun compte Vercel n'est nécessaire en local.
 
 ## Commandes
 
 | Commande | Rôle |
 | --- | --- |
-| `npm run dev` | Site + Netlify Functions en local (http://localhost:8888) |
+| `npm run dev` | Site + fonctions en local (http://localhost:5173) |
 | `npm run build` | Vérification TypeScript + build de production dans `dist/` |
 | `npm run typecheck` | Vérification TypeScript seule |
 | `npm test` | Tous les tests (Vitest) |
@@ -91,8 +91,8 @@ fonction `/api/submit` sur la même adresse, avec les variables du fichier `.env
 
 | Variable | Obligatoire | Où | Description |
 | --- | --- | --- | --- |
-| `N8N_WEBHOOK_URL` | oui | `.env` (local), Netlify (production) | URL complète du webhook n8n |
-| `N8N_WEBHOOK_SECRET` | oui | `.env` (local), Netlify (production) | Secret envoyé dans l'en-tête `X-Bogneo-Secret` ; identique au credential « Header Auth » de n8n |
+| `N8N_WEBHOOK_URL` | oui | `.env` (local), Vercel (production) | URL complète du webhook n8n |
+| `N8N_WEBHOOK_SECRET` | oui | `.env` (local), Vercel (production) | Secret envoyé dans l'en-tête `X-Bogneo-Secret` ; identique au credential « Header Auth » de n8n |
 | `N8N_TIMEOUT_MS` | non | idem | Délai d'attente maximal de n8n (défaut : 8000 ms) |
 
 Aucune de ces variables n'est exposée au navigateur, et aucune ne doit porter le préfixe `VITE_`.
@@ -112,11 +112,11 @@ Les questions ne doivent pas être modifiées sans l'accord du porteur du projet
 - `src/config/site.ts` : responsable du traitement, email de contact, base légale, durées de conservation,
   hébergement de n8n. Tant que `privacyValidated` vaut `false`, la page `/confidentialite` affiche un
   bandeau « Document provisoire ».
-- `index.html` : URL absolues pour `og:image` et `og:url` une fois l'adresse Netlify connue.
+- `index.html` : URL absolues pour `og:image` et `og:url` une fois l'adresse Vercel connue.
 
 ## Documentation
 
 - [docs/n8n.md](docs/n8n.md) — import du workflow, Google Sheets, Telegram, secret du webhook
 - [docs/exposition-webhook.md](docs/exposition-webhook.md) — rendre le webhook accessible au site public
-- [docs/deploiement-netlify.md](docs/deploiement-netlify.md) — déploiement sur `*.netlify.app`
+- [docs/deploiement-vercel.md](docs/deploiement-vercel.md) — déploiement sur `*.vercel.app`
 - [docs/tests.md](docs/tests.md) — procédure de test complète
