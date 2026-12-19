@@ -72,6 +72,15 @@ export function webhookCandidates(configured: string): string[] {
   return [`${match[1]}webhook${match[2]}`, `${match[1]}webhook-test${match[2]}`];
 }
 
+function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 const RETRY_HINT = "Vos réponses sont conservées : vous pouvez réessayer dans quelques instants.";
 
 /**
@@ -126,6 +135,17 @@ export async function handler(req: Request): Promise<Response> {
   const secret = process.env.N8N_WEBHOOK_SECRET;
   if (!webhookUrl || !secret) {
     console.error("[submit] N8N_WEBHOOK_URL ou N8N_WEBHOOK_SECRET non défini.");
+    return json(500, {
+      success: false,
+      message: "Le service d'enregistrement n'est pas configuré. " + RETRY_HINT,
+    });
+  }
+  // Variable mal renseignée (souvent : URL et secret inversés). On n'affiche jamais
+  // sa valeur dans le journal : elle pourrait contenir le secret.
+  if (!isHttpUrl(webhookUrl)) {
+    console.error(
+      "[submit] N8N_WEBHOOK_URL n'est pas une adresse http(s) valide : vérifier qu'elle n'a pas été inversée avec N8N_WEBHOOK_SECRET, puis redéployer.",
+    );
     return json(500, {
       success: false,
       message: "Le service d'enregistrement n'est pas configuré. " + RETRY_HINT,
@@ -242,7 +262,9 @@ export async function handler(req: Request): Promise<Response> {
         { "Retry-After": "15" },
       );
     }
-    console.error(`[submit] ${submissionId} : n8n injoignable.`, (error as Error).message);
+    // Seulement le type d'erreur réseau : le message brut peut reprendre l'adresse appelée.
+    const code = (error as { cause?: { code?: unknown } }).cause?.code;
+    console.error(`[submit] ${submissionId} : n8n injoignable (${typeof code === "string" ? code : (error as Error).name}).`);
     return json(502, {
       success: false,
       message: "Le service d'enregistrement est momentanément indisponible. " + RETRY_HINT,

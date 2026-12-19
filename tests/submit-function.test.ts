@@ -196,6 +196,18 @@ describe("POST /api/submit", () => {
     expect((await res.json()).success).toBe(false);
   });
 
+  it("signale une URL de webhook invalide (ex. inversée avec le secret) sans afficher sa valeur", async () => {
+    vi.stubEnv("N8N_WEBHOOK_URL", "a1b2c3d4e5f6");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await handler(post(validPayload()));
+    expect(res.status).toBe(500);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
+    expect(logged).toContain("inversée");
+    expect(logged).not.toContain("a1b2c3d4e5f6");
+  });
+
   it("renvoie 502 si n8n refuse le secret", async () => {
     vi.stubGlobal("fetch", n8nReplies(403, { message: "Authorization data is wrong!" }));
     const res = await handler(post(validPayload()));
