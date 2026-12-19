@@ -115,29 +115,21 @@ export function PrivacyPage() {
           <Field value={SITE.legalBasis} label="base légale du traitement" />
         </p>
 
-        <h2>Destinataires et outils utilisés</h2>
-        <p>Les données sont transmises de façon chiffrée (HTTPS) et traitées au moyen des outils suivants :</p>
-        <ul>
-          {SITE.thirdParties.map((tp) => (
-            <li key={tp.name}>
-              {tp.name} : {tp.role} (
-              <ExternalLink href={tp.privacyUrl}>politique de confidentialité</ExternalLink>) ;
-            </li>
-          ))}
-          <li>
-            n8n : outil d'automatisation qui reçoit les réponses et les enregistre (
-            <Field value={SITE.n8nHosting} label="lieu d'hébergement de l'instance n8n" />). Aucune donnée
-            n'est transmise à l'éditeur du logiciel.
-          </li>
-        </ul>
-        <p>Vos données ne sont ni vendues, ni transmises à d'autres destinataires.</p>
+        <h2>Destinataires</h2>
+        <p>
+          Vos données sont destinées uniquement au responsable du traitement. Elles sont transmises de façon
+          chiffrée (HTTPS) et hébergées par des prestataires techniques (hébergement du site, stockage des
+          réponses, notification interne d'une nouvelle participation), qui agissent pour son compte et ne
+          peuvent pas les utiliser à d'autres fins. Vos données ne sont ni vendues, ni cédées à des tiers.
+        </p>
 
         <h2>Transferts hors de l'Union européenne</h2>
         <p>
-          Certains de ces prestataires sont établis aux États-Unis et peuvent y traiter des données. Ces
-          transferts reposent sur les garanties prévues par le RGPD et décrites par chaque prestataire dans sa
-          politique de confidentialité (liens ci-dessus), notamment le cadre de protection des données UE –
-          États-Unis (Data Privacy Framework) pour Netlify et ngrok.
+          Certains prestataires techniques, dont l'hébergeur du site, sont établis hors de l'Union européenne,
+          notamment aux États-Unis. Ces transferts reposent sur les garanties prévues par le RGPD (décision
+          d'adéquation de la Commission européenne ou clauses contractuelles types). Vous pouvez obtenir la
+          liste des prestataires et des garanties applicables en écrivant à{" "}
+          <Field value={SITE.contactEmail} label="adresse email de contact" />.
         </p>
 
         <h2>Durée de conservation</h2>
