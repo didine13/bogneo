@@ -1,0 +1,42 @@
+# Configuration Netlify — voir docs/deploiement-netlify.md
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Développement local : `npm run dev` (netlify dev) lance Vite et les fonctions
+# derrière un même serveur sur http://localhost:8888
+[dev]
+  command = "npm run dev:vite"
+  targetPort = 5173
+  port = 8888
+  framework = "#custom"
+
+# La fonction /api/submit est routée par sa propre configuration (config.path).
+# Page de confidentialité servie par l'application (page unique).
+[[redirects]]
+  from = "/confidentialite"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    # La Content-Security-Policy est injectée en <meta> au build (vite.config.ts) :
+    # en en-tête, elle bloquerait le script de rechargement de Vite sous `netlify dev`.
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

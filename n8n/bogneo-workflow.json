@@ -1,0 +1,405 @@
+{
+  "name": "Bogneo – Questionnaire",
+  "active": false,
+  "nodes": [
+    {
+      "id": "7c1cf39c-c9b6-4cc7-a3f7-8f0bf507dcc8",
+      "name": "Webhook Bogneo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "c92ee0fa-dd44-4659-a82b-c333401c7f52",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bogneo-questionnaire",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "Vérifie l'en-tête X-Bogneo-Secret via un credential « Header Auth » (à sélectionner). Une requête sans le bon secret reçoit une erreur 403 et n'atteint pas la suite du workflow."
+    },
+    {
+      "id": "08a473d6-1bca-475e-afbd-2b13aa1bf66b",
+      "name": "Valider et normaliser",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Généré par scripts/build-n8n-workflow.ts — ne pas modifier à la main.\n// Valide et normalise la participation reçue (mêmes règles que le site).\n/*\n * Cœur de validation et de normalisation des soumissions Bogneo.\n *\n * Ce fichier est volontairement en JavaScript pur, sans import ni dépendance :\n * le générateur `scripts/build-n8n-workflow.ts` copie son contenu tel quel dans\n * le nœud Code du workflow n8n. Ainsi le navigateur, la Netlify Function et n8n\n * appliquent exactement les mêmes règles.\n *\n * Contraintes : pas d'import, pas d'API spécifique au navigateur ou à Node,\n * et la ligne `export { ... }` doit rester la dernière ligne du fichier.\n * Les types sont décrits dans validation-core.d.ts.\n */\n\nvar UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\nvar EMAIL_RE = /^[^\\s@<>()[\\]\\\\,;:\"]+@[^\\s@<>()[\\]\\\\,;:\"]+\\.[^\\s@<>()[\\]\\\\,;:\"]{2,}$/;\nvar PHONE_RE = /^[+0-9 ().-]+$/;\n\nfunction isPlainObject(value) {\n  return typeof value === \"object\" && value !== null && !Array.isArray(value);\n}\n\n/**\n * Supprime les caractères de contrôle (hors retours à la ligne), les caractères\n * invisibles ou d'inversion de sens d'écriture (utilisés pour masquer du contenu)\n * et les espaces superflus ; normalise l'Unicode (NFC).\n */\nfunction cleanText(value) {\n  if (typeof value !== \"string\") return \"\";\n  var text = value.replace(/\\r\\n?/g, \"\\n\");\n  if (typeof text.normalize === \"function\") text = text.normalize(\"NFC\");\n  return text\n    .replace(/[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F]/g, \"\")\n    .replace(/[\\u00AD\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF]/g, \"\")\n    .trim();\n}\n\n/**\n * Neutralise les formules de tableur (injection CSV / Google Sheets / Excel) :\n * un texte saisi qui commence par = + - @ (ou leurs équivalents pleine chasse),\n * une tabulation ou un retour chariot est préfixé d'une apostrophe, ce qui le\n * force à rester du texte, y compris après un export CSV ouvert dans Excel.\n */\nvar FORMULA_START = /^[=+\\-@\\t\\r\\uFF1D\\uFF0B\\uFF0D\\uFF20]/;\nfunction neutralizeFormula(value) {\n  return typeof value === \"string\" && FORMULA_START.test(value) ? \"'\" + value : value;\n}\n\n/** Empreinte courte et stable du schéma (FNV-1a 32 bits), pour détecter un workflow n8n obsolète. */\nfunction schemaFingerprint(schema) {\n  var text = JSON.stringify(schema);\n  var hash = 0x811c9dc5;\n  for (var i = 0; i < text.length; i++) {\n    hash ^= text.charCodeAt(i);\n    hash = Math.imul(hash, 0x01000193) >>> 0;\n  }\n  return (\"0000000\" + hash.toString(16)).slice(-8);\n}\n\n/**\n * Reconstruit, à partir d'une soumission validée, exactement les champs à\n * transmettre (format d'entrée de validateSubmission) : aucun champ inconnu,\n * aucune question masquée, coordonnées seulement si l'échange est accepté.\n */\nfunction toForwardPayload(data, schema) {\n  var answers = {};\n  for (var i = 0; i < schema.questions.length; i++) {\n    var q = schema.questions[i];\n    var value = data.answers[q.id];\n    if (q.type === \"text\") {\n      if (value) answers[q.id] = value;\n    } else if (Array.isArray(value) && value.length > 0) {\n      answers[q.id] = q.type === \"single\" ? value[0] : value.slice();\n    }\n  }\n  var others = {};\n  for (var key in data.others) {\n    if (Object.prototype.hasOwnProperty.call(data.others, key)) others[key] = data.others[key];\n  }\n  var contact = { optIn: data.contact.optIn };\n  if (data.contact.optIn) {\n    contact.fullName = data.contact.fullName;\n    contact.company = data.contact.company;\n    contact.email = data.contact.email;\n    contact.phone = data.contact.phone;\n  }\n  return { submissionId: data.submissionId, answers: answers, others: others, contact: contact };\n}\n\nfunction cleanLine(value) {\n  return cleanText(value).replace(/\\s+/g, \" \");\n}\n\n/** Condition d'affichage remplie ? (`answers` : réponses déjà normalisées, en tableaux d'ids.) */\nfunction conditionMet(condition, answers) {\n  if (!condition) return true;\n  var selected = answers[condition.question];\n  if (!Array.isArray(selected)) return false;\n  for (var i = 0; i < selected.length; i++) {\n    if (condition.anyOf.indexOf(selected[i]) !== -1) return true;\n  }\n  return false;\n}\n\n/**\n * Valide et normalise une soumission brute.\n * @returns {{ ok: true, data: object } | { ok: false, errors: Record<string, string> }}\n */\nfunction validateSubmission(input, schema) {\n  var errors = {};\n\n  if (!isPlainObject(input)) {\n    return { ok: false, errors: { _form: \"Format de données invalide.\" } };\n  }\n\n  // Champ piège invisible : rempli uniquement par les robots.\n  if (typeof input.website === \"string\" && input.website.trim() !== \"\") {\n    return { ok: false, errors: { _form: \"Soumission refusée.\" } };\n  }\n\n  var submissionId = typeof input.submissionId === \"string\" ? input.submissionId.trim() : \"\";\n  if (!UUID_RE.test(submissionId)) {\n    errors._form = \"Identifiant de soumission invalide.\";\n  }\n\n  var rawAnswers = isPlainObject(input.answers) ? input.answers : {};\n  var rawOthers = isPlainObject(input.others) ? input.others : {};\n  var answers = {};\n  var others = {};\n\n  for (var i = 0; i < schema.questions.length; i++) {\n    var q = schema.questions[i];\n    var raw = rawAnswers[q.id];\n\n    // Question non affichée (condition non remplie) : réponse ignorée, cellule vide.\n    if (!conditionMet(q.showIf, answers)) {\n      answers[q.id] = q.type === \"text\" ? \"\" : [];\n      continue;\n    }\n\n    if (q.type === \"text\") {\n      if (raw !== undefined && raw !== null && typeof raw !== \"string\") {\n        errors[q.id] = \"Réponse invalide.\";\n        continue;\n      }\n      var text = cleanText(raw);\n      if (q.maxLength && text.length > q.maxLength) {\n        errors[q.id] = \"Votre réponse ne doit pas dépasser \" + q.maxLength + \" caractères.\";\n        continue;\n      }\n      if (q.required && text === \"\") {\n        errors[q.id] = \"Ce champ est obligatoire.\";\n        continue;\n      }\n      answers[q.id] = text;\n      continue;\n    }\n\n    var validIds = {};\n    var hiddenIds = {};\n    var otherId = null;\n    var exclusiveIds = {};\n    for (var c = 0; c < q.choices.length; c++) {\n      validIds[q.choices[c].id] = true;\n      if (!conditionMet(q.choices[c].showIf, answers)) hiddenIds[q.choices[c].id] = true;\n      if (q.choices[c].other) otherId = q.choices[c].id;\n      if (q.choices[c].exclusive) exclusiveIds[q.choices[c].id] = q.choices[c].label;\n    }\n\n    var selected;\n    if (q.type === \"single\") {\n      if (raw === undefined || raw === null || raw === \"\") {\n        selected = [];\n      } else if (typeof raw === \"string\") {\n        selected = [raw];\n      } else {\n        errors[q.id] = \"Réponse invalide.\";\n        continue;\n      }\n    } else {\n      if (raw === undefined || raw === null) {\n        selected = [];\n      } else if (Array.isArray(raw) && raw.every(function (v) { return typeof v === \"string\"; })) {\n        selected = raw.filter(function (v, idx) { return raw.indexOf(v) === idx; });\n      } else {\n        errors[q.id] = \"Réponse invalide.\";\n        continue;\n      }\n    }\n\n    var unknown = selected.filter(function (v) { return !validIds[v]; });\n    if (unknown.length > 0) {\n      errors[q.id] = \"Réponse invalide.\";\n      continue;\n    }\n    // Choix non proposé (sa condition n'est plus remplie) : ignoré.\n    selected = selected.filter(function (v) { return !hiddenIds[v]; });\n\n    if (selected.length === 0) {\n      if (q.required) {\n        errors[q.id] =\n          q.type === \"single\"\n            ? \"Veuillez choisir une réponse.\"\n            : \"Veuillez sélectionner au moins une réponse.\";\n        continue;\n      }\n    }\n\n    if (q.type === \"multiple\" && q.maxSelections && selected.length > q.maxSelections) {\n      errors[q.id] = \"Veuillez choisir au maximum \" + q.maxSelections + \" réponses.\";\n      continue;\n    }\n\n    if (q.type === \"multiple\" && selected.length > 1) {\n      var exclusiveSelected = selected.filter(function (v) { return exclusiveIds[v]; });\n      if (exclusiveSelected.length > 0) {\n        errors[q.id] =\n          \"« \" + exclusiveIds[exclusiveSelected[0]] + \" » ne peut pas être combinée avec d'autres réponses.\";\n        continue;\n      }\n    }\n\n    // Conserver l'ordre du questionnaire, quel que soit l'ordre de clic.\n    answers[q.id] = q.choices\n      .map(function (choice) { return choice.id; })\n      .filter(function (id) { return selected.indexOf(id) !== -1; });\n\n    if (otherId && selected.indexOf(otherId) !== -1) {\n      var rawOther = rawOthers[q.id];\n      if (rawOther !== undefined && rawOther !== null && typeof rawOther !== \"string\") {\n        errors[q.id + \"-other\"] = \"Précision invalide.\";\n        continue;\n      }\n      var precision = cleanLine(rawOther);\n      if (precision.length > (q.maxLength || 200)) {\n        errors[q.id + \"-other\"] =\n          \"Votre précision ne doit pas dépasser \" + (q.maxLength || 200) + \" caractères.\";\n        continue;\n      }\n      if (precision !== \"\") others[q.id] = precision;\n    }\n  }\n\n  var rawContact = isPlainObject(input.contact) ? input.contact : {};\n  // Le recontact découle de la réponse à la question d'échange, jamais d'un autre champ.\n  var optIn = conditionMet(schema.contactIf, answers);\n  var contact = { optIn: optIn, fullName: \"\", company: \"\", email: \"\", phone: \"\" };\n\n  if (optIn) {\n    var fields = [\"fullName\", \"company\", \"email\", \"phone\"];\n    for (var f = 0; f < fields.length; f++) {\n      var key = fields[f];\n      var def = schema.contact[key];\n      var value = rawContact[key];\n      if (value !== undefined && value !== null && typeof value !== \"string\") {\n        errors[\"contact.\" + key] = \"Valeur invalide.\";\n        continue;\n      }\n      var cleaned = cleanLine(value);\n      if (def.required && cleaned === \"\") {\n        errors[\"contact.\" + key] = \"Ce champ est obligatoire si vous souhaitez être recontacté.\";\n        continue;\n      }\n      if (cleaned.length > def.maxLength) {\n        errors[\"contact.\" + key] = \"Ce champ ne doit pas dépasser \" + def.maxLength + \" caractères.\";\n        continue;\n      }\n      contact[key] = cleaned;\n    }\n\n    if (contact.email && !errors[\"contact.email\"] && !EMAIL_RE.test(contact.email)) {\n      errors[\"contact.email\"] = \"Veuillez saisir une adresse email valide (ex. nom@domaine.fr).\";\n    }\n    if (contact.phone && !errors[\"contact.phone\"]) {\n      var digits = contact.phone.replace(/\\D/g, \"\");\n      if (!PHONE_RE.test(contact.phone) || digits.length < 6 || digits.length > 15) {\n        errors[\"contact.phone\"] = \"Veuillez saisir un numéro de téléphone valide.\";\n      }\n    }\n    if (contact.email) contact.email = contact.email.toLowerCase();\n  }\n\n  if (Object.keys(errors).length > 0) {\n    return { ok: false, errors: errors };\n  }\n\n  return {\n    ok: true,\n    data: {\n      submissionId: submissionId.toLowerCase(),\n      answers: answers,\n      others: others,\n      contact: contact,\n    },\n  };\n}\n\nfunction formatParisDate(date) {\n  try {\n    return new Intl.DateTimeFormat(\"fr-FR\", {\n      timeZone: \"Europe/Paris\",\n      year: \"numeric\",\n      month: \"2-digit\",\n      day: \"2-digit\",\n      hour: \"2-digit\",\n      minute: \"2-digit\",\n      second: \"2-digit\",\n    }).format(date);\n  } catch (e) {\n    return date.toISOString();\n  }\n}\n\nfunction labelsFor(q, ids) {\n  return q.choices\n    .filter(function (c) { return ids.indexOf(c.id) !== -1; })\n    .map(function (c) { return c; });\n}\n\n/**\n * Transforme une soumission validée en ligne Google Sheets (objet colonne → texte).\n * Les réponses multiples sont jointes par `schema.separator`.\n */\nfunction buildSheetRow(data, schema, receivedAt) {\n  var row = {};\n  row[\"Date et heure de réception\"] = formatParisDate(receivedAt || new Date());\n  row[\"Identifiant de soumission\"] = data.submissionId;\n\n  for (var i = 0; i < schema.questions.length; i++) {\n    var q = schema.questions[i];\n    var value = data.answers[q.id];\n\n    if (q.type === \"text\") {\n      row[q.column] = neutralizeFormula(value || \"\");\n      continue;\n    }\n\n    var precision = data.others[q.id] || \"\";\n    var parts = labelsFor(q, value || []).map(function (choice) {\n      if (choice.other && precision && !q.otherColumn) {\n        return choice.label + \" : \" + precision;\n      }\n      return choice.label;\n    });\n    row[q.column] = parts.join(schema.separator);\n    if (q.otherColumn) row[q.otherColumn] = neutralizeFormula(precision);\n  }\n\n  row[\"Souhaite être recontacté\"] = data.contact.optIn ? \"Oui\" : \"Non\";\n  row[schema.contact.fullName.column] = data.contact.optIn ? neutralizeFormula(data.contact.fullName) : \"\";\n  row[schema.contact.company.column] = data.contact.optIn ? neutralizeFormula(data.contact.company) : \"\";\n  row[schema.contact.email.column] = data.contact.optIn ? neutralizeFormula(data.contact.email) : \"\";\n  row[schema.contact.phone.column] = data.contact.optIn ? neutralizeFormula(data.contact.phone) : \"\";\n  return row;\n}\n\n/** Texte de la notification Telegram : aucune coordonnée personnelle. */\nfunction buildNotification(row, schema) {\n  var lines = [\"Nouvelle participation au questionnaire Bogneo\", \"\"];\n  for (var i = 0; i < schema.notification.length; i++) {\n    var field = schema.notification[i];\n    var question = schema.questions.filter(function (q) { return q.id === field.question; })[0];\n    lines.push(field.label + \" : \" + ((question && row[question.column]) || \"—\"));\n  }\n  lines.push(\"Souhaite être recontacté : \" + row[\"Souhaite être recontacté\"]);\n  lines.push(\"\");\n  lines.push(\"Nouvelle réponse ajoutée dans Google Sheets.\");\n  return lines.join(\"\\n\");\n}\n\n\nconst SCHEMA = {\"questions\":[{\"id\":\"q1\",\"number\":\"1\",\"label\":\"Quel est votre métier ?\",\"type\":\"multiple\",\"required\":true,\"hint\":\"Plusieurs réponses possibles.\",\"column\":\"Métier\",\"otherColumn\":\"Autre métier précisé\",\"maxLength\":200,\"choices\":[{\"id\":\"plomberie-chauffage\",\"label\":\"Plomberie / Chauffage\"},{\"id\":\"electricite\",\"label\":\"Électricité\"},{\"id\":\"renovation\",\"label\":\"Rénovation\"},{\"id\":\"menuiserie\",\"label\":\"Menuiserie\"},{\"id\":\"couverture-toiture\",\"label\":\"Couverture / Toiture\"},{\"id\":\"maconnerie\",\"label\":\"Maçonnerie\"},{\"id\":\"peinture\",\"label\":\"Peinture\"},{\"id\":\"autre\",\"label\":\"Autre\",\"other\":true}]},{\"id\":\"q2\",\"number\":\"2\",\"label\":\"Quelle est la taille de votre entreprise ?\",\"type\":\"single\",\"required\":true,\"column\":\"Taille de l'entreprise\",\"choices\":[{\"id\":\"seul\",\"label\":\"Je travaille seul\"},{\"id\":\"2-5\",\"label\":\"2 à 5 personnes\"},{\"id\":\"6-10\",\"label\":\"6 à 10 personnes\"},{\"id\":\"plus-10\",\"label\":\"Plus de 10 personnes\"}]},{\"id\":\"q3\",\"number\":\"3\",\"label\":\"Avez-vous un site internet ?\",\"type\":\"single\",\"required\":true,\"column\":\"Site internet\",\"choices\":[{\"id\":\"avec-formulaire\",\"label\":\"Oui, avec un formulaire de contact ou de demande de devis\"},{\"id\":\"sans-formulaire\",\"label\":\"Oui, sans formulaire\"},{\"id\":\"non-envisage\",\"label\":\"Non, mais j'y pense\"},{\"id\":\"non\",\"label\":\"Non, je n'en ai pas besoin\"}]},{\"id\":\"q4\",\"number\":\"4\",\"label\":\"Utilisez-vous déjà l'intelligence artificielle dans votre activité ?\",\"type\":\"single\",\"required\":true,\"hint\":\"Par exemple ChatGPT, ou un assistant intégré à l'un de vos logiciels.\",\"column\":\"Utilisation de l'IA\",\"choices\":[{\"id\":\"oui-regulierement\",\"label\":\"Oui, régulièrement\"},{\"id\":\"oui-parfois\",\"label\":\"Oui, de temps en temps\"},{\"id\":\"non-interesse\",\"label\":\"Non, mais cela m'intéresse\"},{\"id\":\"non\",\"label\":\"Non\"}]},{\"id\":\"q4a\",\"number\":\"4 bis\",\"label\":\"Pour quelles tâches utilisez-vous l'IA ?\",\"type\":\"multiple\",\"required\":true,\"showIf\":{\"question\":\"q4\",\"anyOf\":[\"oui-regulierement\",\"oui-parfois\"]},\"hint\":\"Plusieurs réponses possibles.\",\"column\":\"Tâches réalisées avec l'IA\",\"maxLength\":200,\"choices\":[{\"id\":\"emails-messages\",\"label\":\"Rédiger des emails ou messages\"},{\"id\":\"devis\",\"label\":\"Préparer des devis\"},{\"id\":\"demandes-clients\",\"label\":\"Répondre aux demandes clients\"},{\"id\":\"contenu\",\"label\":\"Créer du contenu (site, réseaux sociaux)\"},{\"id\":\"administratif\",\"label\":\"Administratif\"},{\"id\":\"autre\",\"label\":\"Autre\",\"other\":true}]},{\"id\":\"q4b\",\"number\":\"4 bis\",\"label\":\"Qu'est-ce qui vous freine pour utiliser l'IA ?\",\"type\":\"multiple\",\"required\":true,\"showIf\":{\"question\":\"q4\",\"anyOf\":[\"non-interesse\",\"non\"]},\"hint\":\"Plusieurs réponses possibles.\",\"column\":\"Freins à l'utilisation de l'IA\",\"choices\":[{\"id\":\"par-ou-commencer\",\"label\":\"Je ne sais pas par où commencer\"},{\"id\":\"manque-temps\",\"label\":\"Manque de temps pour m'y mettre\"},{\"id\":\"fiabilite\",\"label\":\"Doutes sur la fiabilité\"},{\"id\":\"confidentialite\",\"label\":\"Confidentialité des données\"},{\"id\":\"cout\",\"label\":\"Coût\"},{\"id\":\"pas-utile\",\"label\":\"Pas utile pour mon métier\"}]},{\"id\":\"q5\",\"number\":\"5\",\"label\":\"Quelles tâches vous prennent le plus de temps ?\",\"type\":\"multiple\",\"required\":true,\"maxSelections\":3,\"hint\":\"3 réponses maximum.\",\"column\":\"Tâches chronophages\",\"maxLength\":200,\"choices\":[{\"id\":\"repondre-demandes\",\"label\":\"Répondre aux demandes clients\"},{\"id\":\"infos-avant-devis\",\"label\":\"Obtenir les informations et photos avant un devis\"},{\"id\":\"preparer-devis\",\"label\":\"Préparer les devis\"},{\"id\":\"relancer\",\"label\":\"Relancer après un devis\"},{\"id\":\"organiser-rdv\",\"label\":\"Organiser les rendez-vous\"},{\"id\":\"informer-avancement\",\"label\":\"Informer les clients de l'avancement\"},{\"id\":\"avis-clients\",\"label\":\"Récolter les avis clients\"},{\"id\":\"administratif\",\"label\":\"Administratif\"},{\"id\":\"autre\",\"label\":\"Autre\",\"other\":true}]},{\"id\":\"q6\",\"number\":\"6\",\"label\":\"Comment recevez-vous les nouvelles demandes de clients ?\",\"type\":\"multiple\",\"required\":true,\"hint\":\"Plusieurs réponses possibles.\",\"column\":\"Canaux de réception des demandes\",\"maxLength\":200,\"choices\":[{\"id\":\"telephone\",\"label\":\"Téléphone\"},{\"id\":\"email\",\"label\":\"Email\"},{\"id\":\"sms-whatsapp\",\"label\":\"SMS / WhatsApp\"},{\"id\":\"formulaire-site\",\"label\":\"Formulaire de mon site internet\",\"showIf\":{\"question\":\"q3\",\"anyOf\":[\"avec-formulaire\"]}},{\"id\":\"plateformes\",\"label\":\"Plateformes de mise en relation\"},{\"id\":\"autre\",\"label\":\"Autre\",\"other\":true}]},{\"id\":\"q7\",\"number\":\"7\",\"label\":\"Comment récoltez-vous les avis de vos clients ?\",\"type\":\"single\",\"required\":true,\"hint\":\"Par exemple des avis Google ou sur une plateforme, qui aident de nouveaux clients à vous choisir.\",\"column\":\"Récolte des avis clients\",\"choices\":[{\"id\":\"systematiquement\",\"label\":\"Je les demande après chaque chantier\"},{\"id\":\"parfois\",\"label\":\"Je les demande de temps en temps\"},{\"id\":\"rarement-aimerais\",\"label\":\"Rarement ou jamais, mais j'aimerais en avoir plus\"},{\"id\":\"pas-priorite\",\"label\":\"Ce n'est pas une priorité pour moi\"}]},{\"id\":\"q8\",\"number\":\"8\",\"label\":\"Parmi les possibilités suivantes, lesquelles vous sembleraient les plus utiles ?\",\"labelIf\":{\"when\":{\"question\":\"q4\",\"anyOf\":[\"oui-regulierement\",\"oui-parfois\"]},\"label\":\"Parmi les possibilités suivantes, lesquelles vous sembleraient les plus utiles, en complément de ce que vous utilisez déjà ?\"},\"type\":\"multiple\",\"required\":true,\"hint\":\"Plusieurs réponses possibles.\",\"column\":\"Solutions jugées utiles\",\"choices\":[{\"id\":\"centraliser-demandes\",\"label\":\"Centraliser les demandes clients\"},{\"id\":\"collecte-infos\",\"label\":\"Faciliter la collecte des informations avant un devis\"},{\"id\":\"suivre-devis\",\"label\":\"Suivre les devis envoyés\"},{\"id\":\"automatiser-relances\",\"label\":\"Automatiser les relances\"},{\"id\":\"avis-clients\",\"label\":\"Récolter davantage d'avis clients\"},{\"id\":\"informer-avancement\",\"label\":\"Informer les clients de l'avancement\"}]},{\"id\":\"q9\",\"number\":\"9\",\"label\":\"Si vous pouviez simplifier une seule chose dans votre quotidien, laquelle choisiriez-vous ?\",\"type\":\"text\",\"required\":false,\"hint\":\"Facultatif.\",\"column\":\"Amélioration souhaitée\",\"maxLength\":1000},{\"id\":\"q10\",\"number\":\"10\",\"label\":\"Seriez-vous intéressé par un échange pour identifier des pistes d'amélioration ?\",\"type\":\"single\",\"required\":true,\"hint\":\"Bogneo se construit avec les professionnels du BTP : un échange court, sans engagement ni démarchage, pour parler de votre quotidien et des pistes qui pourraient vous faire gagner du temps.\",\"column\":\"Intérêt pour un échange\",\"choices\":[{\"id\":\"oui-recontact\",\"label\":\"Oui, je souhaite être recontacté\"},{\"id\":\"oui-en-savoir-plus\",\"label\":\"Oui, mais je souhaite d'abord en savoir plus\"},{\"id\":\"non\",\"label\":\"Non, pas pour le moment\"}]}],\"contact\":{\"fullName\":{\"label\":\"Nom et prénom\",\"required\":true,\"maxLength\":120,\"column\":\"Nom et prénom\"},\"company\":{\"label\":\"Nom de l'entreprise\",\"required\":false,\"maxLength\":120,\"column\":\"Nom de l'entreprise\"},\"email\":{\"label\":\"Adresse email\",\"required\":true,\"maxLength\":254,\"column\":\"Email\"},\"phone\":{\"label\":\"Téléphone\",\"required\":false,\"maxLength\":30,\"column\":\"Téléphone\"}},\"separator\":\" | \",\"notification\":[{\"question\":\"q1\",\"label\":\"Métier\"},{\"question\":\"q2\",\"label\":\"Taille\"},{\"question\":\"q3\",\"label\":\"Site internet\"},{\"question\":\"q4\",\"label\":\"IA\"},{\"question\":\"q7\",\"label\":\"Avis clients\"},{\"question\":\"q10\",\"label\":\"Échange souhaité\"}],\"contactIf\":{\"question\":\"q10\",\"anyOf\":[\"oui-recontact\",\"oui-en-savoir-plus\"]}};\n// Version du questionnaire au moment de la génération (fdefcf76).\nconst SCHEMA_VERSION = schemaFingerprint(SCHEMA);\n\nconst body = $input.first().json.body;\nif (!body || body.schemaVersion !== SCHEMA_VERSION) {\n  return [{ json: { valid: false, errors: { _schema: \"Workflow n8n obsolète : réimporter le workflow généré.\" } } }];\n}\nconst result = validateSubmission(body, SCHEMA);\nif (!result.ok) {\n  return [{ json: { valid: false, errors: result.errors } }];\n}\nconst row = buildSheetRow(result.data, SCHEMA, new Date());\nreturn [{\n  json: {\n    valid: true,\n    submissionId: result.data.submissionId,\n    row,\n    notification: buildNotification(row, SCHEMA),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "a4c46ba7-3cae-4ed8-a31b-8874fc15d13a",
+      "name": "Données valides ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "61e00073-f24e-4100-ad8d-69034b335adb",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "9c99ea0d-df08-46a1-af1a-505e56c16d71",
+      "name": "Rechercher un doublon",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        200
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Réponses"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Identifiant de soumission",
+              "lookupValue": "={{ $json.submissionId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Si une ligne porte déjà cet identifiant (nouvelle tentative après un délai dépassé, double clic…), on ne réécrit pas : on confirme simplement l'enregistrement."
+    },
+    {
+      "id": "51c7cea3-2412-480e-afa4-74afe530c250",
+      "name": "Déjà enregistrée ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "f2c64713-9e3c-4943-a418-54b9fd536f29",
+              "leftValue": "={{ String($json[\"Identifiant de soumission\"] ?? \"\") }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "3f89e2c4-b38b-45b4-a552-4bd4ac82a82c",
+      "name": "Préparer la ligne",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Transmet uniquement la ligne à écrire, colonne par colonne.\nreturn [{ json: $('Valider et normaliser').first().json.row }];\n"
+      }
+    },
+    {
+      "id": "a35c35cd-2f2c-45d3-af77-941b7888b0a1",
+      "name": "Ajouter la ligne",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        200
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Réponses"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Identifiant de soumission"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "notes": "Ajoute la ligne, ou la met à jour si une ligne porte déjà le même identifiant de soumission : deux envois simultanés de la même participation ne peuvent pas créer deux lignes. Les colonnes sont associées par leur en-tête, qui doit correspondre exactement à n8n/entetes-google-sheets.tsv. Écriture en RAW : aucune formule n'est interprétée."
+    },
+    {
+      "id": "0c340bca-c676-4eb1-a197-642671cba787",
+      "name": "Notifier Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "chatId": "",
+        "text": "={{ $('Valider et normaliser').first().json.notification }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "« Continue on fail » : si Telegram est indisponible, la participation reste enregistrée dans Google Sheets et le site affiche bien la confirmation. Aucune coordonnée personnelle n'est envoyée."
+    },
+    {
+      "id": "804a8f4d-84db-48cd-a45e-4eac2a931499",
+      "name": "Répondre succès",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true,\"message\":\"Réponse enregistrée\"}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "6d7a6fa7-84d6-4caa-a4ab-2ca063597742",
+      "name": "Répondre déjà enregistrée",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":true,\"message\":\"Réponse enregistrée\"}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "c6fac8b0-493a-48d5-a1b8-b06d79bd3b7a",
+      "name": "Répondre données invalides",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, message: \"Impossible d'enregistrer la réponse\", errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "0bc7417d-887c-4548-af51-f5843ff8aea7",
+      "name": "Répondre échec Google Sheets",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        360
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"success\":false,\"message\":\"Impossible d'enregistrer la réponse\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Bogneo": {
+      "main": [
+        [
+          {
+            "node": "Valider et normaliser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valider et normaliser": {
+      "main": [
+        [
+          {
+            "node": "Données valides ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Données valides ?": {
+      "main": [
+        [
+          {
+            "node": "Rechercher un doublon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre données invalides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechercher un doublon": {
+      "main": [
+        [
+          {
+            "node": "Déjà enregistrée ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre échec Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Déjà enregistrée ?": {
+      "main": [
+        [
+          {
+            "node": "Répondre déjà enregistrée",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Préparer la ligne",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la ligne": {
+      "main": [
+        [
+          {
+            "node": "Ajouter la ligne",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ajouter la ligne": {
+      "main": [
+        [
+          {
+            "node": "Notifier Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre échec Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifier Telegram": {
+      "main": [
+        [
+          {
+            "node": "Répondre succès",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
