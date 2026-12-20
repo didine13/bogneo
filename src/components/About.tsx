@@ -1,7 +1,8 @@
 /**
  * Présentation de la porteuse du projet (prénom seul, sans photo ni initiales).
  * Uniquement ce qu'elle a indiqué elle-même : conseil en automatisation et IA,
- * solutions sur mesure, récolte d'avis clients mise en avant. Aucun client,
+ * solutions sur mesure ; la récolte d'avis clients est citée parmi les préoccupations
+ * des professionnels (pas comme une offre). Aucun client,
  * chiffre, diplôme ou référence n'est ajouté.
  */
 const APPROACH = [
@@ -29,30 +30,6 @@ export function About() {
             Elodine
           </h2>
           <p className="about__role">Conseil en automatisation et intelligence artificielle</p>
-
-          <aside className="about__highlight" aria-labelledby="about-highlight-title">
-            <span className="about__highlight-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" focusable="false">
-                <path
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
-                />
-              </svg>
-            </span>
-            <div>
-              <p id="about-highlight-title" className="about__highlight-title">
-                Au cœur du projet : la récolte d'avis clients
-              </p>
-              <p className="about__highlight-text">
-                Les avis de vos clients aident de nouveaux clients à vous choisir. Pourtant, après un chantier,
-                on pense rarement à les demander. Faciliter et automatiser cette demande, au bon moment, fait
-                partie des pistes que je veux explorer avec vous.
-              </p>
-            </div>
-          </aside>
         </div>
 
         <div className="about__body">
@@ -61,7 +38,9 @@ export function About() {
             d'automatisation <strong>sur mesure</strong> qui transforment les processus.
           </p>
           <p>
-            Avec Bogneo, je m'intéresse aux artisans et aux petites entreprises du BTP. Avant de proposer quoi
+            Avec Bogneo, je m'intéresse au quotidien des artisans et des petites entreprises du BTP&nbsp;:
+            demandes clients, devis, relances, suivi des chantiers, sans oublier <strong>la récolte d'avis
+            clients</strong>, qui compte tant pour être choisi par de nouveaux clients. Avant de proposer quoi
             que ce soit, je veux comprendre ce qui vous fait réellement perdre du temps&nbsp;: c'est tout
             l'objet de ce questionnaire.
           </p>
