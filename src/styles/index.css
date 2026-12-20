@@ -204,17 +204,6 @@ main:focus {
   text-transform: uppercase;
 }
 
-/* Bouton secondaire (contour), pour « Précédent » */
-.btn--ghost {
-  background: transparent;
-  color: var(--blue);
-  box-shadow: inset 0 0 0 1.5px var(--blue-12);
-}
-
-.btn--ghost:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1.5px var(--blue);
-}
-
 .btn--small {
   min-height: 40px;
   padding: 8px 18px;
@@ -821,13 +810,7 @@ main:focus {
   list-style: none;
 }
 
-.section-nav__link {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
+.section-nav a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -839,8 +822,7 @@ main:focus {
   text-decoration: none;
 }
 
-.section-nav__link:hover,
-.section-nav__link--current {
+.section-nav a:hover {
   background: var(--pearl);
   color: var(--blue);
 }
@@ -857,14 +839,6 @@ main:focus {
   font-size: 0.8125rem;
   font-weight: 800;
   color: var(--blue);
-}
-
-.section-nav__link--current {
-  font-weight: 650;
-}
-
-.section-nav__link--current .section-nav__letter {
-  box-shadow: inset 0 0 0 2px var(--blue);
 }
 
 .section-nav__link--done .section-nav__letter {
@@ -1257,18 +1231,6 @@ main:focus {
   text-align: center;
 }
 
-.step-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-}
-
-.form-section__title:focus {
-  outline: none;
-}
-
 .submit-area .alert {
   width: 100%;
   text-align: left;
@@ -1480,27 +1442,48 @@ main:focus {
 }
 
 .about__intro {
-  display: flex;
-  align-items: center;
-  gap: 24px;
+  display: grid;
+  align-content: start;
 }
 
-.about__avatar {
+.about__highlight {
+  display: flex;
+  gap: 16px;
+  margin-top: 28px;
+  padding: 22px;
+  border-radius: var(--radius-l);
+  background: var(--mint-12);
+  border-left: 4px solid var(--mint);
+}
+
+.about__highlight-icon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: var(--blue);
-  color: var(--mint);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--mint);
+  color: var(--blue);
+}
+
+.about__highlight-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.about__highlight-title {
   font-family: var(--font-title);
-  font-size: 2.25rem;
+  font-size: 1.125rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  box-shadow:
-    0 0 0 6px var(--white),
-    0 0 0 8px var(--violet);
+  line-height: 1.35;
+  color: var(--blue);
+}
+
+.about__highlight-text {
+  margin-top: 6px;
+  font-size: 0.9688rem;
+  color: var(--blue-80);
 }
 
 .about__title {
@@ -1580,13 +1563,14 @@ main:focus {
 }
 
 @media (max-width: 640px) {
-  .about__avatar {
-    width: 76px;
-    height: 76px;
-    font-size: 1.5rem;
+  .about__highlight {
+    margin-top: 20px;
+    padding: 16px;
+    gap: 12px;
   }
-  .about__intro {
-    gap: 18px;
+  .about__highlight-icon {
+    width: 38px;
+    height: 38px;
   }
   .about__approach {
     grid-template-columns: 1fr;
@@ -1695,17 +1679,26 @@ main:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .choice__label {
-    min-height: 46px;
+    min-height: 42px;
+    padding: 8px 12px;
+    gap: 10px;
+  }
+  .question__label {
+    margin-bottom: 10px;
+  }
+  .question__hint {
+    margin-bottom: 10px;
+  }
+  /* Démarche : titres seuls, les intitulés se suffisent */
+  .about__approach-text {
+    display: none;
+  }
+  .about__approach li {
+    align-items: center;
     padding: 10px 14px;
   }
   .submit-area {
     padding: 20px 0;
-  }
-  .step-actions .btn {
-    flex: 1 1 100%;
-  }
-  .step-actions .btn--ghost {
-    order: 2;
   }
   .btn--large {
     padding-inline: 20px;

@@ -32,8 +32,7 @@ Prérequis : workflow importé et configuré avec l'onglet `Tests` ([n8n.md](n8n
 | --- | --- | --- |
 | 1 | Soumission valide, question 10 **« Non, pas pour le moment »** | Message de remerciement ; 1 ligne dans `Tests`, « Souhaite être recontacté » = Non, coordonnées vides ; notification Telegram sans coordonnées |
 | 2 | Soumission valide, question 10 **« Oui… »** (nom et prénom + email) | Remerciement + « Nous reviendrons vers vous prochainement pour organiser cet échange. » ; ligne avec nom, prénom et email ; Telegram : « Souhaite être recontacté : Oui », sans nom ni email |
-| 3 | « Suivant » sans rien remplir | Récapitulatif des erreurs de l'étape en cours seulement, message sous chaque question ; on reste sur l'étape ; aucune requête réseau |
-| 3 bis | « Précédent », puis navigation latérale (ordinateur) entre les étapes | Les réponses déjà saisies sont conservées ; le focus va au titre de l'étape |
+| 3 | Envoi sans rien remplir | Récapitulatif des erreurs en haut, message sous chaque question ; aucune requête réseau |
 | 4 | Plusieurs choix à la question 1 + « Autre » précisé | Cellule « Métier » = `Plomberie / Chauffage \| Autre`, précision dans « Autre métier précisé » |
 | 5 | « Autre » précisé à la question 6 | Cellule = `… \| Autre : <précision>` |
 | 6 | Question 4 : « Oui » puis « Non » | La question 4 bis passe de « Pour quelles tâches… » à « Qu'est-ce qui vous freine… » ; une seule des deux colonnes IA est remplie ; l'intitulé de la question 8 change |

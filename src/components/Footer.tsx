@@ -8,9 +8,8 @@ export function Footer() {
         <div className="site-footer__brand">
           <Logo tone="light" />
           <p>
-            Bogneo est un projet en phase d'exploration porté par {SITE.dataController}, en conseil en
-            automatisation et IA. Ce site sert uniquement à mieux comprendre les besoins des professionnels du
-            BTP : aucune offre n'y est vendue.
+            Bogneo est un projet en phase d'exploration. Aucun service n'est commercialisé : ce site sert
+            uniquement à mieux comprendre les besoins des professionnels du BTP.
           </p>
         </div>
         <nav aria-label="Liens de pied de page">
