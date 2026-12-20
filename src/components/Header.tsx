@@ -11,6 +11,9 @@ export function Header({ variant }: { variant: "landing" | "simple" }) {
           <nav aria-label="Navigation principale" className="site-header__nav">
             <ul>
               <li>
+                <a href="#qui-suis-je">Qui suis-je</a>
+              </li>
+              <li>
                 <a href="#difficultes">Le constat</a>
               </li>
               <li>

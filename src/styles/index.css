@@ -204,6 +204,17 @@ main:focus {
   text-transform: uppercase;
 }
 
+/* Bouton secondaire (contour), pour « Précédent » */
+.btn--ghost {
+  background: transparent;
+  color: var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--blue-12);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+
 .btn--small {
   min-height: 40px;
   padding: 8px 18px;
@@ -299,7 +310,7 @@ main:focus {
 
 /* --- Sections génériques ------------------------------------------------- */
 .section {
-  padding-block: clamp(64px, 9vw, 112px);
+  padding-block: clamp(48px, 9vw, 112px);
 }
 
 .section--pearl {
@@ -810,7 +821,13 @@ main:focus {
   list-style: none;
 }
 
-.section-nav a {
+.section-nav__link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -822,7 +839,8 @@ main:focus {
   text-decoration: none;
 }
 
-.section-nav a:hover {
+.section-nav__link:hover,
+.section-nav__link--current {
   background: var(--pearl);
   color: var(--blue);
 }
@@ -839,6 +857,14 @@ main:focus {
   font-size: 0.8125rem;
   font-weight: 800;
   color: var(--blue);
+}
+
+.section-nav__link--current {
+  font-weight: 650;
+}
+
+.section-nav__link--current .section-nav__letter {
+  box-shadow: inset 0 0 0 2px var(--blue);
 }
 
 .section-nav__link--done .section-nav__letter {
@@ -1231,6 +1257,18 @@ main:focus {
   text-align: center;
 }
 
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.form-section__title:focus {
+  outline: none;
+}
+
 .submit-area .alert {
   width: 100%;
   text-align: left;
@@ -1431,4 +1469,246 @@ main:focus {
 .site-footer a {
   color: var(--white);
   text-decoration-color: rgba(122, 224, 195, 0.6);
+}
+
+/* --- Qui suis-je ---------------------------------------------------------- */
+.about__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+
+.about__intro {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.about__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--mint);
+  font-family: var(--font-title);
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow:
+    0 0 0 6px var(--white),
+    0 0 0 8px var(--violet);
+}
+
+.about__title {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+}
+
+.about__role {
+  margin-top: 6px;
+  font-weight: 600;
+  color: var(--violet-ink);
+}
+
+.about__body {
+  display: grid;
+  gap: 16px;
+  font-size: 1.0625rem;
+  color: var(--blue-80);
+}
+
+.about__lead {
+  font-family: var(--font-title);
+  font-size: clamp(1.2rem, 2vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--blue);
+}
+
+.about__lead strong {
+  color: var(--mint-ink);
+}
+
+.about__approach {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about__approach li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px;
+  border-radius: var(--radius-m);
+  background: var(--pearl);
+}
+
+.about__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--mint);
+  font-family: var(--font-title);
+  font-weight: 800;
+  color: var(--blue);
+}
+
+.about__approach-title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.about__approach-text {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 960px) {
+  .about__inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .about__avatar {
+    width: 76px;
+    height: 76px;
+    font-size: 1.5rem;
+  }
+  .about__intro {
+    gap: 18px;
+  }
+  .about__approach {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .about__approach li {
+    grid-template-columns: auto 1fr;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+}
+
+/* --- Téléphone : page plus courte ------------------------------------------ */
+@media (max-width: 600px) {
+  /* Illustration décorative : masquée pour aller droit au contenu. */
+  .hero__visual {
+    display: none;
+  }
+  .hero {
+    padding-block: 40px 48px;
+  }
+  .section__header {
+    margin-bottom: 24px;
+  }
+  .section__aside {
+    margin-top: 20px;
+  }
+
+  /* Situations : lignes compactes */
+  .situations {
+    gap: 8px;
+  }
+  .situation {
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: var(--radius-m);
+  }
+  .situation__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .situation__icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .situation__title {
+    font-size: 1rem;
+  }
+
+  /* Parcours : étapes en texte continu plutôt qu'en longues listes */
+  .journey {
+    gap: 12px;
+  }
+  .journey::before {
+    left: 19px;
+    top: 20px;
+    bottom: 20px;
+  }
+  .journey__stage {
+    gap: 12px;
+  }
+  .journey__marker {
+    width: 40px;
+    height: 40px;
+    font-size: 0.875rem;
+  }
+  .journey__card {
+    padding: 16px 18px;
+    border-radius: var(--radius-m);
+  }
+  .journey__title {
+    font-size: 1.125rem;
+    margin-bottom: 8px;
+  }
+  .journey__items {
+    display: block;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .journey__items li {
+    display: inline;
+    padding-left: 0;
+  }
+  .journey__items li::before {
+    display: none;
+  }
+  .journey__items li:not(:last-child)::after {
+    content: " · ";
+    color: var(--blue-64);
+  }
+
+  /* Questionnaire */
+  .form-section {
+    gap: 22px;
+    padding: 20px 16px;
+  }
+  .question:not(:last-child) {
+    padding-bottom: 22px;
+  }
+  .choices {
+    gap: 8px;
+  }
+  /* Réponses courtes : deux par ligne */
+  .choices--compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .choice__label {
+    min-height: 46px;
+    padding: 10px 14px;
+  }
+  .submit-area {
+    padding: 20px 0;
+  }
+  .step-actions .btn {
+    flex: 1 1 100%;
+  }
+  .step-actions .btn--ghost {
+    order: 2;
+  }
+  .btn--large {
+    padding-inline: 20px;
+    letter-spacing: 0.02em;
+  }
 }

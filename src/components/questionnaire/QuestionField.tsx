@@ -105,7 +105,7 @@ export function QuestionField({ question: q, label, choices, value, other, error
         </p>
       )}
 
-      <div className="choices">
+      <div className={choices.every((c) => c.label.length <= 22) ? "choices choices--compact" : "choices"}>
         {choices.map((choice) => {
           const id = `${q.id}-${choice.id}`;
           const checked = selected.includes(choice.id);

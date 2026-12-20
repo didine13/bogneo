@@ -26,13 +26,14 @@ Ils couvrent :
 Prérequis : workflow importé et configuré avec l'onglet `Tests` ([n8n.md](n8n.md)), `.env` renseigné.
 
 1. Activez le workflow, ou utilisez l'URL `webhook-test` avec *Listen for test event*.
-2. Lancez `npm run dev`, puis ouvrez http://localhost:8888.
+2. Lancez `npm run dev`, puis ouvrez http://localhost:5173.
 
 | # | Scénario | Résultat attendu |
 | --- | --- | --- |
 | 1 | Soumission valide, question 10 **« Non, pas pour le moment »** | Message de remerciement ; 1 ligne dans `Tests`, « Souhaite être recontacté » = Non, coordonnées vides ; notification Telegram sans coordonnées |
 | 2 | Soumission valide, question 10 **« Oui… »** (nom et prénom + email) | Remerciement + « Nous reviendrons vers vous prochainement pour organiser cet échange. » ; ligne avec nom, prénom et email ; Telegram : « Souhaite être recontacté : Oui », sans nom ni email |
-| 3 | Envoi sans rien remplir | Récapitulatif des erreurs en haut, message sous chaque question ; aucune requête réseau |
+| 3 | « Suivant » sans rien remplir | Récapitulatif des erreurs de l'étape en cours seulement, message sous chaque question ; on reste sur l'étape ; aucune requête réseau |
+| 3 bis | « Précédent », puis navigation latérale (ordinateur) entre les étapes | Les réponses déjà saisies sont conservées ; le focus va au titre de l'étape |
 | 4 | Plusieurs choix à la question 1 + « Autre » précisé | Cellule « Métier » = `Plomberie / Chauffage \| Autre`, précision dans « Autre métier précisé » |
 | 5 | « Autre » précisé à la question 6 | Cellule = `… \| Autre : <précision>` |
 | 6 | Question 4 : « Oui » puis « Non » | La question 4 bis passe de « Pour quelles tâches… » à « Qu'est-ce qui vous freine… » ; une seule des deux colonnes IA est remplie ; l'intitulé de la question 8 change |
@@ -43,7 +44,7 @@ Prérequis : workflow importé et configuré avec l'onglet `Tests` ([n8n.md](n8n
 | 9 | Double clic rapide sur « Envoyer » | Une seule ligne créée |
 | 10 | Workflow désactivé (ou n8n arrêté) | Message d'erreur, réponses conservées, bouton « Réessayer l'envoi » ; aucune ligne |
 | 11 | Réactiver puis cliquer « Réessayer l'envoi » | Remerciement ; une seule ligne |
-| 12 | Secret erroné dans `.env` (redémarrer `npm run dev`) | Message d'erreur ; journal de la Function : « refusée par n8n (403) » |
+| 12 | Secret erroné dans `.env` (pris en compte au prochain envoi) | Message d'erreur ; journal de la Function : « refusée par n8n (403) » |
 | 13 | Chat ID Telegram volontairement faux | Remerciement quand même ; la ligne est créée ; exécution n8n marquée en erreur sur Telegram uniquement |
 | 14 | Mode hors ligne (DevTools → Network → Offline) | Message « Vous semblez hors connexion… », réponses conservées |
 | 15 | Google Sheets inaccessible (ex. onglet renommé) | Message d'erreur ; aucune confirmation affichée |
