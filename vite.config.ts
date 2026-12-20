@@ -58,7 +58,7 @@ function contentSecurityPolicy(): Plugin {
 /**
  * Développement local uniquement : sert /api/submit et /api/form-token en exécutant
  * les fonctions de api/ comme le fait Vercel en production (même code, mêmes
- * variables). Les variables N8N_* sont lues dans .env et ne restent que côté
+ * variables). Les variables N8N_* sont lues dans .env (à chaque appel) et ne restent que côté
  * serveur : Vite n'expose au navigateur que les variables préfixées VITE_.
  */
 const LOCAL_API_ROUTES: Record<string, string> = {
@@ -71,13 +71,12 @@ function localApi(): Plugin {
     name: "bogneo-local-api",
     apply: "serve",
     configureServer(server) {
-      const env = loadEnv(server.config.mode, server.config.root, "N8N_");
-      for (const [key, value] of Object.entries(env)) process.env[key] ??= value;
-
       server.middlewares.use(async (req, res, next) => {
         const route = LOCAL_API_ROUTES[(req.url ?? "").split("?")[0]];
         if (!route) return next();
         try {
+          // .env relu à chaque appel : une modification s'applique sans redémarrer.
+          Object.assign(process.env, loadEnv(server.config.mode, server.config.root, "N8N_"));
           const mod = (await server.ssrLoadModule(route)) as Record<string, unknown>;
           const method = req.method ?? "GET";
           const fn = mod[method];
