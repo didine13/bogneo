@@ -44,21 +44,21 @@ export function About() {
             que ce soit, je veux comprendre ce qui vous fait réellement perdre du temps&nbsp;: c'est tout
             l'objet de ce questionnaire.
           </p>
-
-          <ul className="about__approach">
-            {APPROACH.map((item, index) => (
-              <li key={item.title}>
-                <span className="about__step" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <div>
-                  <p className="about__approach-title">{item.title}</p>
-                  <p className="about__approach-text">{item.text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
+
+        <ul className="about__approach">
+          {APPROACH.map((item, index) => (
+            <li key={item.title}>
+              <span className="about__step" aria-hidden="true">
+                {index + 1}
+              </span>
+              <div>
+                <p className="about__approach-title">{item.title}</p>
+                <p className="about__approach-text">{item.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
